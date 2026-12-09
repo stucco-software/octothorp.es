@@ -4,6 +4,7 @@ import { createHarmonizerRegistry } from './harmonizers.js'
 import { createIndexer, resolveSubtype } from './indexer.js'
 import { createDeleter } from './deleter.js'
 import { harmonizerId, userAgent } from './utils.js'
+import { isManifestHarmonizer, resolveItemHarmonizer } from './harmonizerUtils.js'
 import { createPublisherRegistry, resolveEnvelope, assertRequires } from './publishers.js'
 import { QueryError } from './errors.js'
 import { createHandlerRegistry, nullHandler } from './handlerRegistry.js'
@@ -39,7 +40,7 @@ export { arrayify } from './arrayify.js'
 export { normalizeEnvelope } from './envelope.js'
 export { createIndexer, freshPageState, resolveSubtype, isHarmonizerAllowed, checkIndexingRateLimit, checkIndexingPolicy, resolveIndexPolicy, parseRequestBody, isURL } from './indexer.js'
 export { badgeVariant, determineBadgeUri } from './badge.js'
-export { remoteHarmonizer, mergeSchemas, processValue, filterValues, validators } from './harmonizerUtils.js'
+export { remoteHarmonizer, mergeSchemas, processValue, filterValues, validators, isManifestHarmonizer, resolveItemHarmonizer, MANIFEST_HARMONIZER } from './harmonizerUtils.js'
 export { sanitizeHtml } from './sanitizeHtml.js'
 export { createEnrichBlobjectTargets } from './blobject.js'
 export { publish, resolve, validateResolver, loadResolver, resolveFrom, resolvePath, applyPostProcess, formatDate, encodeValue, extractTags } from './publish.js'
@@ -86,7 +87,19 @@ export const createDefaultHandlerRegistry = ({ defaultHandler = 'html' } = {}) =
 // fallback applies only when no mode was declared. Callers
 // may supply their own `options.handlerRegistry`; otherwise a shared default
 // registry (html/json/blobject/null, default 'html') is created lazily.
+//
+// Return shape: a single blobject, EXCEPT when the resolved harmonizer is a
+// manifest (type 'manifestHarmonizer', e.g. 'rss-2'): then an ARRAY of
+// blobjects, one per item, items with no resolvable @id dropped. The manifest's
+// itemHarmonizer is resolved here by name through the same getHarmonizer and
+// handed to the handler as options.itemHarmonizer.
 let defaultHandlerRegistry
+/**
+ * @param {string|Object} content
+ * @param {string|Object} harmonizer - Name/URL or a resolved definition
+ * @param {Object} [options]
+ * @returns {Promise<Object|Object[]>} A blobject, or an array of blobjects for a manifest harmonizer
+ */
 export const harmonizeSource = async (content, harmonizer, options = {}) => {
   const registry = options.handlerRegistry ?? (defaultHandlerRegistry ??= createDefaultHandlerRegistry())
 
@@ -122,6 +135,20 @@ export const harmonizeSource = async (content, harmonizer, options = {}) => {
     (options.contentType ? registry.getHandlerForContentType(options.contentType) : null) ??
     registry.getDefault() ??
     registry.getHandler('null')
+
+  if (isManifestHarmonizer(resolvedHarmonizer)) {
+    // Only handlers that declare manifest capability read options.itemHarmonizer;
+    // any other handler would extract from the manifest definition itself.
+    if (!handler.supportsManifests) {
+      throw new Error(`handler "${handler.mode ?? resolvedHarmonizer.mode}" does not support manifest harmonizers`)
+    }
+    const itemHarmonizer = await resolveItemHarmonizer(
+      resolvedHarmonizer,
+      getHarmonizer,
+      harmonizerId(harmonizer, resolvedHarmonizer) ?? 'manifest'
+    )
+    return handler.harmonize(content, resolvedHarmonizer, { ...options, getHarmonizer, itemHarmonizer })
+  }
   return handler.harmonize(content, resolvedHarmonizer, { ...options, getHarmonizer })
 }
 
@@ -421,6 +448,8 @@ export const createClient = (config) => {
   // content-path (client.harmonize and indexSource({ content })) — the same
   // registry the indexer uses on the fetch-path. Callers may still override
   // via options.handlerRegistry / options.getHarmonizer.
+  // Returns an array of blobjects when harmonizerName resolves to a manifest
+  // harmonizer (see harmonizeSource); a single blobject otherwise.
   const harmonize = async (html, harmonizerName, options = {}) => {
     return harmonizeSource(html, harmonizerName, {
       ...options,
@@ -515,6 +544,7 @@ export const createClient = (config) => {
 
     if (content !== undefined) {
       const blobject = await harmonize(content, harmonizer)
+      if (Array.isArray(blobject)) throw new Error('indexSource: manifest harmonizers are not yet supported for indexing')
       if (blobject['@id'] === 'source') blobject['@id'] = uri
       await indexer.ingestBlobject(blobject, { instance: config.instance, reconcile, documentRecordSchema })
       return { uri, indexed_at: Date.now() }
@@ -525,7 +555,8 @@ export const createClient = (config) => {
   }
 
   // Fetch-only: no policy, rate-limit, or store reads. Mirrors the
-  // orchestra-pit debug route.
+  // orchestra-pit debug route. Returns an array of blobjects for a manifest
+  // harmonizer (each already carries its own item @id).
   const fetchAndHarmonize = async (url, harmonizerName) => {
     const response = await fetch(url, { headers: { 'User-Agent': userAgent({ instance: config.instance }) } })
     if (!response.ok) throw new Error(`Fetch failed (HTTP ${response.status}).`)
@@ -533,6 +564,7 @@ export const createClient = (config) => {
     const contentType = response.headers.get('content-type') || 'text/html'
     const blobject = await harmonize(content, harmonizerName, { contentType, instance: config.instance, url })
     if (!blobject) throw new Error('Harmonization failed — harmonizer returned no data.')
+    if (Array.isArray(blobject)) return blobject
     if (blobject['@id'] === 'source') blobject['@id'] = url
     return blobject
   }
@@ -544,11 +576,28 @@ export const createClient = (config) => {
    * full handler gates, one rate charge per origin per batch, supplied
    * blobjects through ingestBlobject, matching indexSource's content path.
    * Sequential on purpose: be gentle on remote hosts. Never throws per item.
+   *
+   * Manifest harmonizers (e.g. 'rss-2'): in return-only mode a url item expands
+   * IN PLACE into one `{ url: blobject['@id'], status: 'ok', blobject }` row per
+   * harmonized item (a manifest yielding no items leaves one 'warning' row for
+   * the source url). In write mode a manifest item gets a per-item 'error' row
+   * and is never handed to the write engine.
    */
   const batchHarmonize = async (items = [], opts = {}) => {
     const { harmonizer: listHarmonizer = 'default', mode = 'return-only', reconcile, documentRecordSchema, origin, policyCheck } = opts
     if (mode !== 'write' && mode !== 'return-only') throw new Error(`batchHarmonize: unsupported mode "${mode}"`)
     if (mode === 'write') {
+      // Manifest write-through is not built yet: answer those items with a
+      // per-item error and send only the rest to the engine, stitched back in order.
+      const resolveItemHarmonizerDef = async (name) =>
+        typeof name === 'string' ? await registry.getHarmonizer(name).catch(() => null) : name
+      const manifestAt = new Set()
+      for (const [i, raw] of items.entries()) {
+        const item = typeof raw === 'string' ? { url: raw } : (raw ?? {})
+        if (item.blobject) continue
+        if (isManifestHarmonizer(await resolveItemHarmonizerDef(item.harmonizer ?? listHarmonizer))) manifestAt.add(i)
+      }
+      const engineItems = manifestAt.size ? items.filter((_, i) => !manifestAt.has(i)) : items
       // One batch engine (#180): delegate to the indexer's shared loop so
       // rate charging and status mapping cannot drift from /index/batch.
       const handlerConfig = {
@@ -560,17 +609,26 @@ export const createClient = (config) => {
         ...(reconcile !== undefined ? { reconcile } : {}),
         ...(documentRecordSchema ? { documentRecordSchema } : {}),
       }
-      const raw = await indexer.indexBatchTrusted(items, {
-        harmonizer: listHarmonizer, requestingOrigin: origin ?? null, reconcile, documentRecordSchema,
-      }, handlerConfig)
+      const raw = engineItems.length
+        ? await indexer.indexBatchTrusted(engineItems, {
+          harmonizer: listHarmonizer, requestingOrigin: origin ?? null, reconcile, documentRecordSchema,
+        }, handlerConfig)
+        : []
       // Engine statuses -> batchHarmonize contract: indexed -> 'indexed',
       // deleted -> 'warning' (page gone; not indexed, not an error),
       // warning (cooldown / rate) -> 'warning', error -> 'error'.
-      return raw.map((r, i) => {
-        const item = typeof items[i] === 'string' ? { url: items[i] } : (items[i] ?? {})
+      const mapped = raw.map((r, i) => {
+        const item = typeof engineItems[i] === 'string' ? { url: engineItems[i] } : (engineItems[i] ?? {})
         if (r.status === 'indexed') return { url: r.url, status: 'indexed', ...(item.blobject ? { blobject: item.blobject } : {}) }
         if (r.status === 'deleted') return { url: r.url, status: 'warning', error: `Page was unavailable (${r.mode}).` }
         return { url: r.url, status: r.status, error: r.error }
+      })
+      if (!manifestAt.size) return mapped
+      let next = 0
+      return items.map((raw, i) => {
+        if (!manifestAt.has(i)) return mapped[next++]
+        const url = typeof raw === 'string' ? raw : raw?.url
+        return { url, status: 'error', error: 'Manifest harmonizer write-through is not yet supported; use return-only mode.' }
       })
     }
     const results = []
@@ -583,7 +641,17 @@ export const createClient = (config) => {
           continue
         }
         if (typeof item.url !== 'string') throw new Error('item needs a url or a blobject')
-        results.push({ url, status: 'ok', blobject: await fetchAndHarmonize(item.url, item.harmonizer ?? listHarmonizer) })
+        const harmonized = await fetchAndHarmonize(item.url, item.harmonizer ?? listHarmonizer)
+        if (!Array.isArray(harmonized)) {
+          results.push({ url, status: 'ok', blobject: harmonized })
+          continue
+        }
+        // Manifest harmonizer: expand in place, one row per item.
+        if (!harmonized.length) {
+          results.push({ url, status: 'warning', error: 'Manifest harmonizer found no items with a resolvable URL.' })
+          continue
+        }
+        for (const blobject of harmonized) results.push({ url: blobject['@id'], status: 'ok', blobject })
       } catch (e) {
         results.push({ url, status: e?.isWarning ? 'warning' : 'error', error: e?.message ?? String(e) })
       }

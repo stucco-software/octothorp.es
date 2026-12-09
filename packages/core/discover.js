@@ -211,6 +211,16 @@ const formatHarmonizerErrors = (errors) => {
       case 'anyOf':
         push(`${field} must be a selector string or an array of selector-rule objects`)
         break
+      case 'if':
+        break // the failing then/else branch's own errors already say why
+      case 'not':
+        // harmonizer.schema.json forbids fields via `not: { required: [x] }`.
+        if (Array.isArray(e.schema?.required)) {
+          push(`${e.schema.required.join(', ')} not allowed on ${e.data?.type === 'manifestHarmonizer' ? 'a manifestHarmonizer' : 'a plain harmonizer'}`)
+          break
+        }
+        push(`${field} ${e.message}`)
+        break
       default:
         if (anyOfPaths.has(e.dataPath)) break
         push(`${field} ${e.message}`)

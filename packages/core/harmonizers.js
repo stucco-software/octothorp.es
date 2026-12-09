@@ -10,6 +10,8 @@ import ghost from './harmonizers/ghost.json' with { type: 'json' }
 import schemaOrg from './harmonizers/schema-org.json' with { type: 'json' }
 import standardSite from './harmonizers/standardSite.json' with { type: 'json' }
 import rss from './harmonizers/rss.json' with { type: 'json' }
+import rssItem from './harmonizers/rss-item.json' with { type: 'json' }
+import rss2 from './harmonizers/rss-2.json' with { type: 'json' }
 import vevent from './harmonizers/vevent.json' with { type: 'json' }
 
 /** The builtin harmonizer DEFINITIONS, keyed by name, `{{instance}}` unresolved. */
@@ -21,6 +23,8 @@ export const BUILTIN_HARMONIZERS = {
   'schema-org': schemaOrg,
   standardSite,
   rss,
+  'rss-item': rssItem,
+  'rss-2': rss2,
   vevent,
 }
 

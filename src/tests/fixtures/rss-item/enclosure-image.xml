@@ -1,0 +1,5 @@
+<item>
+  <title>Enclosure image</title>
+  <link>https://x/posts/enclosure-image</link>
+  <enclosure url="https://x/img/pic.jpg" length="2048" type="image/jpeg" />
+</item>

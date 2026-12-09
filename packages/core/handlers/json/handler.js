@@ -58,8 +58,16 @@ const extractValues = (data, rules) => {
   // Coerce to array for uniform processing
   let values = Array.isArray(raw) ? raw : [raw]
 
-  // Stringify non-string primitives
-  values = values.map(v => (typeof v === 'string' ? v : String(v)))
+  // Stringify primitives. An XML element carrying attributes parses to an
+  // object with its text under '#text' (e.g. <category domain="...">tech</category>);
+  // unwrap that. Any other object is not a value: drop it rather than mint
+  // "[object Object]".
+  values = values.flatMap(v => {
+    if (v != null && typeof v === 'object' && !Array.isArray(v) && '#text' in v) v = v['#text']
+    if (typeof v === 'string') return [v]
+    if (typeof v === 'number' || typeof v === 'boolean') return [String(v)]
+    return []
+  })
 
   // Apply filterResults
   if (normalized.filterResults) {

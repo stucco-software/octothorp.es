@@ -37,7 +37,7 @@ describe('harmonizer registry envelopes (#249)', () => {
   it('built-ins carry plain id/type and no @-keys or @context', async () => {
     for (const [name, h] of Object.entries(registry.list())) {
       expect(h.id, name).toBe(`https://example.test/harmonizer/${name}`)
-      expect(h.type, name).toBe('harmonizer')
+      expect(['harmonizer', 'manifestHarmonizer'], name).toContain(h.type)
       expect(h['@id'], name).toBeUndefined()
       expect(h['@type'], name).toBeUndefined()
       expect(h['@context'], name).toBeUndefined()

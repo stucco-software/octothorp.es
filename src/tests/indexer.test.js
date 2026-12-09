@@ -405,6 +405,22 @@ describe('createIndexer dispatch', () => {
     expect(blobject['@id']).toBe('https://e.com/p')
   })
 
+  it('refuses a manifest harmonizer with the deliberate indexing contract message', async () => {
+    const harmonize = vi.fn()
+    const registry = makeRegistry({ xml: { mode: 'xml', contentTypes: ['application/rss+xml'], harmonize } })
+    const indexer = createIndexer({
+      insert: mockInsert, query: mockQuery,
+      queryBoolean: queryBooleanDep, queryArray: mockQueryArray,
+      instance, handlerRegistry: registry,
+    })
+    await expect(indexer.dispatch(
+      { content: '<rss/>', contentType: 'application/rss+xml', document: null },
+      { type: 'manifestHarmonizer', mode: 'xml', items: 'rss.channel.item', itemHarmonizer: 'rss-item' },
+      'https://e.com/feed'
+    )).rejects.toThrow('manifest harmonizers are not yet supported for indexing')
+    expect(harmonize).not.toHaveBeenCalled()
+  })
+
   it('falls back to content-type when harmonizer has no mode', async () => {
     const harmonize = vi.fn().mockResolvedValue({ '@id': 'source' })
     const registry = makeRegistry({

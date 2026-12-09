@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+<title>Example feed</title>
+<link>https://example.com/</link>
+<description>Feed-level fields must not leak into items.</description>
+<item>
+  <title>Hello, world</title>
+  <link>https://example.com/posts/hello</link>
+  <guid isPermaLink="false">post-1</guid>
+  <description><![CDATA[A <b>first</b> post.]]></description>
+  <pubDate>Tue, 03 Jun 2025 09:30:00 GMT</pubDate>
+  <enclosure url="https://example.com/audio/hello.mp3" length="1234" type="audio/mpeg" />
+  <media:content url="https://example.com/img/hello.jpg" medium="image" />
+  <category>news</category>
+  <category>tech</category>
+</item>
+<item>
+  <title>By guid</title>
+  <guid>https://example.com/posts/by-guid</guid>
+</item>
+<item>
+  <title>Guid attr</title>
+  <guid isPermaLink="true">https://example.com/posts/guid-attr</guid>
+</item>
+<item>
+  <title>Undated</title>
+  <link>https://example.com/posts/undated</link>
+  <category>misc</category>
+  <category domain="https://example.com/tags">tagged</category>
+</item>
+<item>
+  <title>Media</title>
+  <link>https://example.com/posts/media</link>
+  <media:content url="https://example.com/img/media.jpg" medium="image" />
+</item>
+<item>
+  <title>Thumb</title>
+  <link>https://example.com/posts/thumb</link>
+  <media:thumbnail url="https://example.com/img/thumb.jpg" />
+</item>
+<item>
+  <title>Plain</title>
+  <link>https://example.com/posts/plain</link>
+  <pubDate>Tue, 03 Jun 2025 09:30:00 GMT</pubDate>
+</item>
+<item>
+  <title>Orphan</title>
+</item>
+</channel>
+</rss>

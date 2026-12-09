@@ -13,12 +13,11 @@ const handleHTML = async (response, uri, h) => {
   const bigdump = Array(src)
 
   const harmed = await harmonizeSource(src, h)
-        if (h.startsWith("http")){
-          harmed.harmonizerUsed = await remoteHarmonizer(h)
-        }
-        else {
-          harmed.harmonizerUsed = await getHarmonizer(h)
-        }
+  const harmonizerUsed = h.startsWith("http") ? await remoteHarmonizer(h) : await getHarmonizer(h)
+  // A manifest harmonizer returns an array; a property set on an array is lost
+  // in JSON, so wrap it.
+  if (Array.isArray(harmed)) return json({ items: harmed, harmonizerUsed })
+  harmed.harmonizerUsed = harmonizerUsed
 //   harmed.dump = bigdump
   // debug could log harmed
       if (harmed['@id'] === 'source') { harmed['@id'] = uri

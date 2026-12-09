@@ -1,0 +1,5 @@
+<item>
+  <title>Thumb</title>
+  <link>https://example.com/posts/thumb</link>
+  <media:thumbnail url="https://example.com/img/thumb.jpg" />
+</item>
