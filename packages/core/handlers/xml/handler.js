@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser'
-import { extractValues } from '../json/handler.js'
+import { extractValues, resolvePath } from '../json/handler.js'
+import { isManifestHarmonizer } from '../../harmonizerUtils.js'
 
 const parserOptions = {
   ignoreAttributes: false,
@@ -10,19 +11,9 @@ const parserOptions = {
 }
 
 /**
- * Harmonize XML content (RSS, Atom, generic XML) into a blobject.
- *
- * Parses the source with fast-xml-parser into a JSON-shaped tree, then runs the
- * JSON handler's dot-notation extraction engine over it. Async so a missing
- * schema surfaces as a rejected promise (the indexing pipeline awaits handlers).
+ * Run one harmonizer schema over a parsed tree and build ONE blobject.
  */
-const harmonize = async (content, harmonizerSchema) => {
-  const s = harmonizerSchema?.schema || harmonizerSchema
-  if (!s) throw new Error('XML handler requires a schema')
-
-  const parser = new XMLParser(parserOptions)
-  const data = parser.parse(typeof content === 'string' ? content : String(content))
-
+const extractBlobject = (data, s) => {
   const output = {}
   const typedOutput = {}
 
@@ -64,9 +55,50 @@ const harmonize = async (content, harmonizerSchema) => {
   return output
 }
 
+/**
+ * Harmonize XML content (RSS, Atom, generic XML) into a blobject.
+ *
+ * Parses the source with fast-xml-parser into a JSON-shaped tree, then runs the
+ * JSON handler's dot-notation extraction engine over it. Async so a missing
+ * schema surfaces as a rejected promise (the indexing pipeline awaits handlers).
+ *
+ * Manifest mode: when the harmonizer is a `manifestHarmonizer`, the tree is
+ * parsed once, the elements at its `items` path are collected (one element ->
+ * one item, missing -> none), and each is extracted with the schema of
+ * `options.itemHarmonizer` (resolved by harmonizeSource). Each item subtree is
+ * wrapped under the last segment of `items` (`rss.channel.item` -> `{ item }`)
+ * so item schemas read `item.*`, exactly as they do on a bare `<item>` fragment.
+ * Returns an ARRAY of blobjects; items with no resolvable @id are dropped.
+ */
+const harmonize = async (content, harmonizerSchema, options = {}) => {
+  const manifest = isManifestHarmonizer(harmonizerSchema)
+  const s = manifest
+    ? options.itemHarmonizer?.schema
+    : harmonizerSchema?.schema || harmonizerSchema
+  if (manifest && !s) {
+    throw new Error('XML handler: manifest harmonizer needs a resolved itemHarmonizer (harmonize through harmonizeSource)')
+  }
+  if (!s) throw new Error('XML handler requires a schema')
+
+  const parser = new XMLParser(parserOptions)
+  const data = parser.parse(typeof content === 'string' ? content : String(content))
+
+  if (!manifest) return extractBlobject(data, s)
+
+  const raw = resolvePath(data, harmonizerSchema.items)
+  const items = raw == null ? [] : Array.isArray(raw) ? raw : [raw]
+  const wrapKey = harmonizerSchema.items.split('.').pop()
+  return items
+    .map((item) => extractBlobject({ [wrapKey]: item }, s))
+    .filter((blobject) => blobject['@id'] !== 'source')
+}
+
 export default {
   mode: 'xml',
   contentTypes: ['application/xml', 'text/xml', 'application/rss+xml', 'application/atom+xml'],
+  // Reads options.itemHarmonizer for manifestHarmonizers (see harmonize above).
+  // harmonizeSource refuses manifests on handlers without this flag.
+  supportsManifests: true,
   meta: {
     name: 'XML Handler',
     description: 'Extracts metadata from XML using dot-notation paths over a fast-xml-parser tree',

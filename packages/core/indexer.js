@@ -16,6 +16,7 @@ import { scopeIri } from './scopedIri.js'
 import { CLASS, typeRef, classIri, SUBTYPE_ALIASES, OCTO_NS } from './vocabulary.js'
 import { canonical, mintReifierIri } from './reifier.js'
 import normalizeUrl from 'normalize-url'
+import { isManifestHarmonizer } from './harmonizerUtils.js'
 
 ////////// module-level constants (not instance-dependent) //////////
 
@@ -931,6 +932,12 @@ export const createIndexer = (deps) => {
     const resolvedHarmonizer = (getHarmonizer && typeof harmonizer === 'string')
       ? await getHarmonizer(harmonizer).catch(() => null) || harmonizer
       : harmonizer
+
+    // Manifest harmonizers (one source -> many blobjects) have no indexing
+    // path yet; refuse here rather than leak a handler's internal plumbing error.
+    if (isManifestHarmonizer(resolvedHarmonizer)) {
+      throw new Error('manifest harmonizers are not yet supported for indexing')
+    }
 
     const mode = resolvedHarmonizer?.mode
 

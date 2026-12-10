@@ -2,9 +2,9 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://octothorp.es/harmonizer.schema.json",
   "title": "OP Harmonizer (declarative)",
-  "description": "A harmonizer DEFINITION: declarative JSON that selects fields out of a source document. A local file under api.harmonizers.dir is the same shape as a harmonizer fetched over HTTP, so this schema covers both. A harmonizer names the HANDLER it runs under via `mode`; it carries no code. Validation here is deliberately dialect-agnostic: each extraction rule must be a selector string or an array of rule objects, but the KEYS inside a rule object (selector/attribute, column, ...) belong to the individual handler and are not constrained here.",
+  "description": "A harmonizer DEFINITION: declarative JSON that selects fields out of a source document. A local file under api.harmonizers.dir is the same shape as a harmonizer fetched over HTTP, so this schema covers both. A harmonizer names the HANDLER it runs under via `mode`; it carries no code. Validation here is deliberately dialect-agnostic: each extraction rule must be a selector string or an array of rule objects, but the KEYS inside a rule object (selector/attribute, column, ...) belong to the individual handler and are not constrained here. A `manifestHarmonizer` is the one-to-many variant: one source document (e.g. an RSS feed) yields an ARRAY of blobjects, one per element at the `items` path, each extracted with the schema of the harmonizer named by `itemHarmonizer`. A manifest carries no `schema` of its own.",
   "type": "object",
-  "required": ["id", "title", "mode", "schema"],
+  "required": ["id", "title", "mode"],
   "properties": {
     "$schema": { "type": "string" },
     "//": {
@@ -17,9 +17,9 @@
       "minLength": 1
     },
     "type": {
-      "description": "Artifact kind. Always 'harmonizer' — a definition claiming another type is a category error. Discovery stamps the value when absent.",
+      "description": "Artifact kind. 'harmonizer' (the default; discovery stamps it when absent) maps one source to one blobject and requires `schema`. 'manifestHarmonizer' maps one source to an array of blobjects and requires `items` and `itemHarmonizer`. Any other value is a category error.",
       "type": "string",
-      "enum": ["harmonizer"]
+      "enum": ["harmonizer", "manifestHarmonizer"]
     },
     "title": {
       "description": "Human-readable name, shown in listings.",
@@ -28,6 +28,16 @@
     },
     "mode": {
       "description": "The HANDLER this harmonizer runs under (e.g. 'html', 'csv'). Not resolved at load time: discovery order between handlers.dir and harmonizers.dir is not guaranteed, and an unknown mode falls through to the registry's default-handler dispatch.",
+      "type": "string",
+      "minLength": 1
+    },
+    "items": {
+      "description": "manifestHarmonizer only. Dot-notation path to the repeating element in the parsed source tree (e.g. 'rss.channel.item'). A single occurrence yields one item; a missing path yields none.",
+      "type": "string",
+      "minLength": 1
+    },
+    "itemHarmonizer": {
+      "description": "manifestHarmonizer only. Name of a registered harmonizer whose schema is applied to each item, by reference. Each item subtree is wrapped under the last segment of `items` (so 'rss.channel.item' items are read with 'item.*' paths). Must share this manifest's `mode` and must not itself be a manifest.",
       "type": "string",
       "minLength": 1
     },
@@ -40,6 +50,18 @@
       },
       "additionalProperties": { "$ref": "#/definitions/section" }
     }
+  },
+  "if": { "properties": { "type": { "const": "manifestHarmonizer" } }, "required": ["type"] },
+  "then": {
+    "required": ["items", "itemHarmonizer"],
+    "not": { "required": ["schema"] }
+  },
+  "else": {
+    "required": ["schema"],
+    "allOf": [
+      { "not": { "required": ["items"] } },
+      { "not": { "required": ["itemHarmonizer"] } }
+    ]
   },
   "definitions": {
     "section": {

@@ -370,6 +370,48 @@ export const validators = {
   json: validateJsonSchema,
 }
 
+/** The `type` value that marks a harmonizer as one-to-many (see harmonizer.schema.json). */
+export const MANIFEST_HARMONIZER = 'manifestHarmonizer'
+
+/** @param {*} harmonizer @returns {boolean} */
+export const isManifestHarmonizer = (harmonizer) => harmonizer?.type === MANIFEST_HARMONIZER
+
+/**
+ * Resolve a manifest harmonizer's per-item harmonizer BY NAME through the same
+ * lookup the pipeline uses for top-level harmonizers. Throws a clear error when
+ * the reference is missing or unknown, when it points at another manifest (no
+ * nesting), or when its mode differs from the manifest's.
+ * @param {Object} manifest - A resolved harmonizer with type 'manifestHarmonizer'
+ * @param {(id: string) => Promise<Object>} getHarmonizer
+ * @param {string} [manifestName] - For error messages
+ * @returns {Promise<Object>} The resolved item harmonizer
+ */
+export async function resolveItemHarmonizer(manifest, getHarmonizer, manifestName = manifest?.id ?? 'manifest') {
+  const ref = manifest?.itemHarmonizer
+  if (typeof ref !== 'string' || !ref) {
+    throw new Error(`Manifest harmonizer "${manifestName}" must name an itemHarmonizer`)
+  }
+  if (typeof manifest.items !== 'string' || !manifest.items) {
+    throw new Error(`Manifest harmonizer "${manifestName}" must declare an items path`)
+  }
+  let item
+  try {
+    item = await getHarmonizer(ref)
+  } catch (e) {
+    throw new Error(`Manifest harmonizer "${manifestName}": itemHarmonizer "${ref}" could not be resolved: ${e?.message ?? String(e)}`)
+  }
+  if (!item || typeof item !== 'object') {
+    throw new Error(`Manifest harmonizer "${manifestName}" references unknown itemHarmonizer "${ref}"`)
+  }
+  if (isManifestHarmonizer(item)) {
+    throw new Error(`Manifest harmonizer "${manifestName}": itemHarmonizer "${ref}" is itself a manifest harmonizer; manifests cannot nest`)
+  }
+  if (item.mode !== manifest.mode) {
+    throw new Error(`Manifest harmonizer "${manifestName}": itemHarmonizer "${ref}" has mode "${item.mode}" but the manifest has mode "${manifest.mode}"`)
+  }
+  return item
+}
+
 /**
  * Fetches a harmonizer schema from a remote URL with security validations
  * Note: Domain/origin validation happens at API boundary. This only validates SSRF protection.

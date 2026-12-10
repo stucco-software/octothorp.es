@@ -1,0 +1,9 @@
+{
+  "$schema": "../harmonizer.schema.json",
+  "id": "{{instance}}harmonizer/rss-2",
+  "type": "manifestHarmonizer",
+  "title": "RSS 2.0 Feed Harmonizer",
+  "mode": "xml",
+  "items": "rss.channel.item",
+  "itemHarmonizer": "rss-item"
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "../harmonizer.schema.json",
+  "id": "{{instance}}harmonizer/rss-item",
+  "type": "harmonizer",
+  "title": "RSS 2.0 Feed Item Harmonizer",
+  "mode": "xml",
+  "schema": {
+    "subject": {
+      "s": ["item.link", "item.guid.#text", "item.guid"],
+      "title": "item.title",
+      "description": "item.description",
+      "postDate": "item.pubDate",
+      "image": [
+        "item.media:content.@_url",
+        "item.media:thumbnail.@_url",
+        {
+          "path": "item.enclosure.@_url",
+          "filterResults": {
+            "method": "regex",
+            "params": "\\.(?:[jJ][pP][eE]?[gG]|[pP][nN][gG]|[gG][iI][fF]|[wW][eE][bB][pP]|[aA][vV][iI][fF]|[sS][vV][gG])(?:\\?.*)?$"
+          }
+        },
+        {
+          "path": "item.description",
+          "postProcess": {
+            "method": "regex",
+            "params": "<img[^>]+src=[\"'](https?://[^\"']+)"
+          }
+        }
+      ]
+    },
+    "hashtag": {
+      "o": "item.category"
+    }
+  }
+}

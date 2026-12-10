@@ -1,0 +1,5 @@
+<item>
+  <title>Media</title>
+  <link>https://example.com/posts/media</link>
+  <media:content url="https://example.com/img/media.jpg" medium="image" />
+</item>

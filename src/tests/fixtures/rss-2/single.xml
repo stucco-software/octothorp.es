@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Single</title><link>https://example.com/</link>
+<item>
+  <title>Hello, world</title>
+  <link>https://example.com/posts/hello</link>
+  <guid isPermaLink="false">post-1</guid>
+  <description><![CDATA[A <b>first</b> post.]]></description>
+  <pubDate>Tue, 03 Jun 2025 09:30:00 GMT</pubDate>
+  <enclosure url="https://example.com/audio/hello.mp3" length="1234" type="audio/mpeg" />
+  <media:content url="https://example.com/img/hello.jpg" medium="image" />
+  <category>news</category>
+  <category>tech</category>
+</item>
+</channel></rss>

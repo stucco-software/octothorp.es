@@ -23,8 +23,10 @@ const builtinsDir = fileURLToPath(new URL('../../packages/core/harmonizers', imp
 describe('#296 builtin harmonizers as flat JSON files', () => {
   it('ships one JSON file per legacy builtin, keyed by basename', () => {
     const files = readdirSync(builtinsDir).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''))
-    expect(files.sort()).toEqual(Object.keys(legacyRegistry).sort())
-    expect(Object.keys(BUILTIN_HARMONIZERS).sort()).toEqual(Object.keys(legacyRegistry).sort())
+    // The fixture is frozen: every legacy builtin keeps its file, and builtins
+    // added since (e.g. rss-item) may exist, but each file is registered and vice versa.
+    expect(files).toEqual(expect.arrayContaining(Object.keys(legacyRegistry)))
+    expect(Object.keys(BUILTIN_HARMONIZERS).sort()).toEqual(files.sort())
   })
 
   it('every builtin file validates against harmonizer.schema.json', () => {
