@@ -1,6 +1,6 @@
 {
   "name": "octothorpes",
-  "version": "0.6.11",
+  "version": "0.6.13",
   "type": "module",
   "description": "Core library for the Octothorpes Protocol",
   "repository": {
