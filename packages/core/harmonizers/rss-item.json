@@ -19,6 +19,13 @@
             "method": "regex",
             "params": "\\.(?:[jJ][pP][eE]?[gG]|[pP][nN][gG]|[gG][iI][fF]|[wW][eE][bB][pP]|[aA][vV][iI][fF]|[sS][vV][gG])(?:\\?.*)?$"
           }
+        },
+        {
+          "path": "item.description",
+          "postProcess": {
+            "method": "regex",
+            "params": "<img[^>]+src=[\"'](https?://[^\"']+)"
+          }
         }
       ]
     },

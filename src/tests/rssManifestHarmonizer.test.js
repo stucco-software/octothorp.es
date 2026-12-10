@@ -105,6 +105,38 @@ describe('rss-2 manifest harmonizer', () => {
     expect(ep).not.toHaveProperty('image')
   })
 
+  it('falls back to the first absolute http(s) <img> src in the description (Tumblr-style feed)', async () => {
+    const [photo, textOnly] = await run(fixture('tumblr'))
+    // src is used, not the first url inside srcset (which is the s100x200 variant)
+    expect(photo.image).toBe('https://64.media.tumblr.com/abc123/def456-aa/s640x960/x.jpg')
+    expect(textOnly).not.toHaveProperty('image')
+  })
+
+  it('lets media:content, media:thumbnail and image enclosures win over the description image', async () => {
+    const img = '&lt;img src="https://example.com/img/desc.jpg"/&gt;'
+    const feed = `<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>f</title>
+<item><link>https://example.com/posts/m</link><description>${img}</description><media:content url="https://example.com/img/media.jpg" /></item>
+<item><link>https://example.com/posts/t</link><description>${img}</description><media:thumbnail url="https://example.com/img/thumb.jpg" /></item>
+<item><link>https://example.com/posts/e</link><description>${img}</description><enclosure url="https://example.com/img/enc.png" type="image/png" /></item>
+<item><link>https://example.com/posts/a</link><description>${img}</description><enclosure url="https://example.com/audio/ep.mp3" type="audio/mpeg" /></item>
+</channel></rss>`
+    const [m, t, e, a] = await run(feed)
+    expect(m.image).toBe('https://example.com/img/media.jpg')
+    expect(t.image).toBe('https://example.com/img/thumb.jpg')
+    expect(e.image).toBe('https://example.com/img/enc.png')
+    expect(a.image).toBe('https://example.com/img/desc.jpg')
+  })
+
+  it('ignores description images whose src is relative or a data: URI', async () => {
+    const feed = `<rss version="2.0"><channel><title>f</title>
+<item><link>https://example.com/posts/rel</link><description>&lt;img src="/img/a.jpg"/&gt;</description></item>
+<item><link>https://example.com/posts/data</link><description>&lt;img src="data:image/gif;base64,R0lGOD"/&gt;</description></item>
+</channel></rss>`
+    const [rel, data] = await run(feed)
+    expect(rel).not.toHaveProperty('image')
+    expect(data).not.toHaveProperty('image')
+  })
+
   it('does not leak channel-level fields into items', async () => {
     const out = await run(fixture('feed'))
     for (const b of out) expect(b.description ?? '').not.toMatch(/Feed-level/)

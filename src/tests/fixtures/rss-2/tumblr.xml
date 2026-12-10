@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+<title>Untitled</title>
+<link>https://example.tumblr.com/</link>
+<item>
+  <title>A photo</title>
+  <description>&lt;figure class="tmblr-full" data-orig-height="800" data-orig-width="1200"&gt;&lt;img src="https://64.media.tumblr.com/abc123/def456-aa/s640x960/x.jpg" srcset="https://64.media.tumblr.com/abc123/def456-aa/s100x200/x.jpg 100w, https://64.media.tumblr.com/abc123/def456-aa/s640x960/x.jpg 640w" sizes="(max-width: 640px) 100vw, 640px" alt="a photo"/&gt;&lt;/figure&gt;&lt;p&gt;Caption&lt;/p&gt;</description>
+  <link>https://example.tumblr.com/post/1</link>
+  <guid>https://example.tumblr.com/post/1</guid>
+  <pubDate>Tue, 03 Jun 2025 09:30:00 GMT</pubDate>
+</item>
+<item>
+  <title>Text only</title>
+  <description>&lt;p&gt;Just words, no picture.&lt;/p&gt;</description>
+  <link>https://example.tumblr.com/post/2</link>
+  <guid>https://example.tumblr.com/post/2</guid>
+  <pubDate>Wed, 04 Jun 2025 09:30:00 GMT</pubDate>
+</item>
+</channel>
+</rss>
